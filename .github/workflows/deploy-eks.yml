@@ -52,15 +52,6 @@ jobs:
           docker build -t $ECR_REGISTRY/${ECR_REPO_BACKEND}:${IMAGE_TAG} .
           docker push $ECR_REGISTRY/${ECR_REPO_BACKEND}:${IMAGE_TAG}
 
-      # ---------- DB (opcional) ----------
-      - name: Build & push DB
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-        run: |
-          cd db
-          docker build -t $ECR_REGISTRY/${ECR_REPO_DB}:${IMAGE_TAG} .
-          docker push $ECR_REGISTRY/${ECR_REPO_DB}:${IMAGE_TAG}
-
       # ---------- Instalar kubectl ----------
       - name: Instalar kubectl
         uses: azure/setup-kubectl@v4
@@ -70,8 +61,8 @@ jobs:
       # ---------- Configurar kubeconfig de EKS ----------
       - name: Configurar kubeconfig para EKS
         env:
-          AWS_REGION: ${{ secrets.AWS_REGION }}
-          EKS_CLUSTER_NAME: ${{ secrets.EKS_CLUSTER_NAME }}
+          AWS_REGION: us-east-1
+          EKS_CLUSTER_NAME: nombre-eks
         run: |
           aws eks update-kubeconfig \
             --region $AWS_REGION \
@@ -81,7 +72,7 @@ jobs:
       # ---------- Aplicar manifests base ----------
       - name: Aplicar manifests base (namespace, DB, servicios)
         env:
-          EKS_NAMESPACE: ${{ secrets.EKS_NAMESPACE }}
+          EKS_NAMESPACE: tienda
         run: |
           kubectl apply -f k8s/namespace.yaml
           kubectl apply -f k8s/mysql-secret.yaml -n $EKS_NAMESPACE
@@ -92,7 +83,7 @@ jobs:
       - name: Actualizar BACKEND en EKS
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          EKS_NAMESPACE: ${{ secrets.EKS_NAMESPACE }}
+          EKS_NAMESPACE: tienda
         run: |
           kubectl apply -f k8s/backend-deployment.yaml -n $EKS_NAMESPACE
           kubectl apply -f k8s/backend-service.yaml -n $EKS_NAMESPACE
@@ -105,7 +96,7 @@ jobs:
       - name: Actualizar FRONTEND en EKS
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          EKS_NAMESPACE: ${{ secrets.EKS_NAMESPACE }}
+          EKS_NAMESPACE: tienda
         run: |
           kubectl apply -f k8s/frontend-deployment.yaml -n $EKS_NAMESPACE
           kubectl apply -f k8s/frontend-service.yaml -n $EKS_NAMESPACE
@@ -117,7 +108,7 @@ jobs:
       # ---------- HPA (si existen los YAML) ----------
       - name: Aplicar HPA (opcional)
         env:
-          EKS_NAMESPACE: ${{ secrets.EKS_NAMESPACE }}
+          EKS_NAMESPACE: tienda
         run: |
           if [ -f k8s/backend-hpa.yaml ]; then kubectl apply -f k8s/backend-hpa.yaml -n $EKS_NAMESPACE; fi
           if [ -f k8s/frontend-hpa.yaml ]; then kubectl apply -f k8s/frontend-hpa.yaml -n $EKS_NAMESPACE; fi
@@ -125,7 +116,7 @@ jobs:
       # ---------- Ver estado final ----------
       - name: Ver pods y servicios
         env:
-          EKS_NAMESPACE: ${{ secrets.EKS_NAMESPACE }}
+          EKS_NAMESPACE: tienda
         run: |
           kubectl get pods -n $EKS_NAMESPACE
           kubectl get svc -n $EKS_NAMESPACE
